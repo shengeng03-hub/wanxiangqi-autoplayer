@@ -11,8 +11,8 @@ android {
         applicationId = "com.shengeng.wanxiangqi"
         minSdk = 30 // Android 11+：无线调试配对启动 Shizuku
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildTypes {
@@ -39,6 +39,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
     // Shizuku：借 shell 权限执行 input tap / swipe
+    // 版本说明：Maven Central 上 API 库最新就是 13.1.5（2023-09-21 发布），
+    // 没有 13.7.0 的 API 构件；13.7.0 是 Shizuku 管理器（thedjchi fork）的
+    // 版本号，其内嵌的正是 API 13.1.5。依赖钉 13.1.5 即与 13.7.0 管理器匹配。
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
