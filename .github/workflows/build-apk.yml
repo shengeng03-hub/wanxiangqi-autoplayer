@@ -1,0 +1,53 @@
+name: Build debug APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Gradle 8.7：AGP 8.5.2 要求 Gradle >= 8.7，而 Kotlin 2.0.20 官方
+      # 完全支持的 Gradle 上限是 8.8。用 8.9 会超出 Kotlin 的已测矩阵；
+      # 8.7 同时落在 AGP 与 Kotlin 的支持范围内（同机 xiaoxingye-vpn
+      # 项目用同一套 AGP 8.5.2 + Kotlin 2.0.20 + Gradle 8.7 已多次构建成功）。
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # 仓库里没有 Gradle Wrapper，直接用上面装好的 gradle 命令。
+      # 不假设 runner 预装了对应版本，显式确保 compileSdk 34 / build-tools 34 就绪
+      # （AGP 8.5 默认 buildToolsVersion 即 34.0.0）。
+      - name: Ensure Android SDK 34
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+
+      # 先构建并上传 APK，再跑单元测试：测试失败只会让 job 变红提示，
+      # 不会挡住已经产出的 APK 被下载（旧版把测试与构建放在同一步，
+      # 测试一失败，Upload 步骤默认被跳过，APK 就拿不到了）。
+      - name: Build debug APK
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wanxiangqi-autoplayer-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Run unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace
