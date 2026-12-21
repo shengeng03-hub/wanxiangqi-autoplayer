@@ -28,10 +28,30 @@ object ShizukuShell {
 
     private fun exec(command: String) {
         check(hasPermission()) { "Shizuku 未运行或未授权，请先用无线调试配对启动 Shizuku 并授权本应用" }
-        @Suppress("DEPRECATION")
-        val process = Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
+        val process = newRemoteProcess(arrayOf("sh", "-c", command))
         val exit = process.waitFor()
         check(exit == 0) { "shell 命令失败($exit): $command" }
+    }
+
+    /**
+     * Shizuku 13.x 把 newProcess 改成了 private（api 13.1.5 编译期不可见），
+     * 方法本身还在，用反射调用；返回的 ShizukuRemoteProcess 继承 Process，
+     * waitFor 语义不变。反射失败时抛 IllegalStateException 让调用方停自动化。
+     */
+    private fun newRemoteProcess(cmd: Array<String>): Process {
+        try {
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            )
+            method.isAccessible = true
+            val args: Array<Any?> = arrayOf(cmd, null, null)
+            return method.invoke(null, *args) as Process
+        } catch (e: Exception) {
+            throw IllegalStateException("Shizuku 远程进程不可用（API 版本不兼容？）: ${e.message}", e)
+        }
     }
 
     /** 点击，带 ±6px 随机抖动，避免每次落点完全一致。 */
